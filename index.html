@@ -1,6 +1,104 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+    <script>
+    // --- SERVER SIMULATION FOR GITHUB PAGES ---
+    // โค้ดนี้ทำหน้าที่แทน server.js เพื่อให้รันบน GitHub Pages ได้
+    // โดยการจำลอง API และเก็บข้อมูลลง LocalStorage ของ Browser แทนไฟล์ db.json
+
+    (function() {
+        const STORAGE_KEY = 'manga_hub_db';
+        
+        // 1. โหลดข้อมูลจำลอง
+        function getDB() {
+            let db = localStorage.getItem(STORAGE_KEY);
+            if (!db) {
+                // ถ้ายังไม่มีในเครื่อง ให้พยายามอ่านจากไฟล์ db.json เริ่มต้น
+                return fetch('db.json').then(res => res.json()).catch(() => ({ 
+                    posts: [], users: [], comments: [], user_actions: [] 
+                }));
+            }
+            return Promise.resolve(JSON.parse(db));
+        }
+
+        function saveDB(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        // 2. ดักจับการเรียก fetch (Hijack window.fetch)
+        const originalFetch = window.fetch;
+        window.fetch = async function(url, options) {
+            
+            // --- API: Load Feed ---
+            if (url === '/api/feed' || url.includes('/api/feed')) {
+                const db = await getDB();
+                // จำลอง Logic Server: นับ Comment/Bookmark และ Sort วันที่
+                const feed = db.posts.map(p => {
+                    const cCount = (db.comments || []).filter(c => c.postId == p.id).length;
+                    const bCount = (db.user_actions || []).filter(a => a.postId == p.id && a.type === 'bookmark').length;
+                    return { ...p, commentsCount: cCount, bookmarksCount: bCount };
+                });
+                feed.sort((a, b) => new Date(b.uploadTime) - new Date(a.uploadTime));
+                return new Response(JSON.stringify(feed));
+            }
+
+            // --- API: Comments ---
+            if (url.includes('/api/comments/')) {
+                const db = await getDB();
+                const postId = parseInt(url.split('/').pop());
+                const comments = (db.comments || []).filter(c => c.postId == postId);
+                return new Response(JSON.stringify(comments));
+            }
+
+            // --- API: Add Comment (POST) ---
+            if (url === '/api/comment' && options?.method === 'POST') {
+                const body = JSON.parse(options.body);
+                const db = await getDB();
+                if(!db.comments) db.comments = [];
+                const newComment = {
+                    id: Date.now(),
+                    postId: parseInt(body.postId),
+                    user: body.user,
+                    text: body.text,
+                    date: new Date().toISOString()
+                };
+                db.comments.push(newComment);
+                saveDB(db);
+                return new Response(JSON.stringify({ success: true, comment: newComment }));
+            }
+
+            // --- API: Bookmark (POST) ---
+            if (url === '/api/bookmark' && options?.method === 'POST') {
+                const body = JSON.parse(options.body);
+                const db = await getDB();
+                if(!db.user_actions) db.user_actions = [];
+                
+                const existingIdx = db.user_actions.findIndex(a => a.postId == body.postId && a.userId == body.userId && a.type === 'bookmark');
+                
+                if (body.add && existingIdx === -1) {
+                    db.user_actions.push({ postId: parseInt(body.postId), userId: body.userId, type: 'bookmark', date: new Date().toISOString() });
+                } else if (!body.add && existingIdx !== -1) {
+                    db.user_actions.splice(existingIdx, 1);
+                }
+                saveDB(db);
+                return new Response(JSON.stringify({ success: true }));
+            }
+
+            // --- API: Auth (Mock Login) ---
+            if (url.includes('/api/auth/')) {
+                // ให้ผ่านตลอดสำหรับ GitHub Pages demo
+                const body = JSON.parse(options.body);
+                return new Response(JSON.stringify({ 
+                    success: true, 
+                    user: { id: 'u_demo', name: body.name || 'DemoUser', email: body.email, role: 'user' } 
+                }));
+            }
+
+            // ถ้าไม่ใช่ API ของเรา ให้ทำงานตามปกติ (เช่นโหลดรูป)
+            return originalFetch(url, options);
+        };
+    })();
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manga Hub</title>

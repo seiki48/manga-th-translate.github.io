@@ -1,6 +1,98 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+    <script>
+    // --- ADMIN SERVER SIMULATION ---
+    (function() {
+        const STORAGE_KEY = 'manga_hub_db';
+
+        async function getDB() {
+            let db = localStorage.getItem(STORAGE_KEY);
+            if (!db) {
+                // โหลดข้อมูลตั้งต้นจากไฟล์ถ้ายังไม่มีใน local storage
+                try {
+                    const res = await fetch('db.json'); 
+                    return await res.json();
+                } catch {
+                    return { posts: [] };
+                }
+            }
+            return JSON.parse(db);
+        }
+
+        function saveDB(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        const originalFetch = window.fetch;
+        window.fetch = async function(url, options) {
+            
+            // --- API: Admin OTP ---
+            if (url.includes('/api/request-otp') || url.includes('/api/verify-otp')) {
+                return new Response(JSON.stringify({ success: true })); // ผ่านตลอด
+            }
+
+            // --- API: Save Post ---
+            if (url === '/api/save-post' && options?.method === 'POST') {
+                const body = JSON.parse(options.body);
+                const db = await getDB();
+                if (!db.posts) db.posts = [];
+
+                // Logic การบันทึก (ลอกมาจาก Server)
+                const isEdit = !!body.id;
+                const postId = isEdit ? parseInt(body.id) : Date.now();
+                
+                // Parse Artist แบบง่ายๆ
+                let artist = { name: "Unknown", handle: "@unknown", url: "#" };
+                try {
+                    if (body.embedCode && body.embedCode.includes('twitter')) {
+                        const m = body.embedCode.match(/&mdash; (.*?) \(@(.*?)\)/);
+                        if(m) { artist.name = m[1]; artist.handle = "@"+m[2]; }
+                    }
+                } catch(e){}
+
+                const postPayload = {
+                    id: postId,
+                    title: body.title,
+                    tags: body.tags ? body.tags.split(',').map(t=>t.trim()) : [],
+                    embedCode: body.embedCode,
+                    artist: artist,
+                    images: body.images || [],
+                    platform: body.platform,
+                    uploader: body.uploader || 'Admin',
+                    uploadTime: new Date().toISOString()
+                };
+
+                if (isEdit) {
+                    const idx = db.posts.findIndex(p => p.id == postId);
+                    if (idx !== -1) db.posts[idx] = { ...db.posts[idx], ...postPayload };
+                } else {
+                    db.posts.unshift(postPayload);
+                }
+
+                saveDB(db);
+                return new Response(JSON.stringify({ success: true }));
+            }
+
+            // --- API: Delete Post ---
+            if (url === '/api/delete-post' && options?.method === 'POST') {
+                const body = JSON.parse(options.body);
+                const db = await getDB();
+                db.posts = db.posts.filter(p => p.id != body.id);
+                saveDB(db);
+                return new Response(JSON.stringify({ success: true }));
+            }
+
+            // --- Reuse Feed Logic for Admin List ---
+            if (url === '/api/feed') {
+                const db = await getDB();
+                return new Response(JSON.stringify(db.posts || []));
+            }
+
+            return originalFetch(url, options);
+        };
+    })();
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manga Admin Pro</title>
