@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manga Hub</title>
+    <!-- Twitter Widget JS -->
+    <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
+    <!-- Instagram Embed Script -->
+    <script async src="//www.instagram.com/embed.js"></script>
+    <style>
+        body { background: #121212; color: #e0e0e0; font-family: 'Sarabun', sans-serif; margin: 0; padding-bottom: 80px; }
+        a { text-decoration: none; color: inherit; }
+        
+        /* --- Header & Search --- */
+        .top-bar { background: #1f1f1f; padding: 10px 15px; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        
+        /* User Bar - ปรับปรุงใหม่ให้ดูเป็นปุ่มกดได้ */
+        .user-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; align-items: center; gap: 10px; }
+        
+        .user-btn {
+            background: #333; padding: 5px 12px; border-radius: 20px; cursor: pointer;
+            display: flex; align-items: center; gap: 8px; font-size: 13px;
+            transition: all 0.2s; border: 1px solid #444; color: white;
+        }
+        .user-btn:hover { background: #444; border-color: #666; transform: translateY(-1px); }
+        .user-btn .avatar-circle { width: 20px; height: 20px; background: #2ed573; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 10px; color: black; font-weight: bold; }
+        
+        .btn-login { background: #3742fa; color: white; border: none; padding: 6px 15px; border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: bold; transition: 0.2s; }
+        .btn-login:hover { background: #2f39d4; box-shadow: 0 2px 5px rgba(55, 66, 250, 0.4); }
+        
+        .search-row { display: flex; gap: 10px; max-width: 600px; margin: auto; align-items: center; }
+        .search-input { flex: 1; padding: 10px; border-radius: 20px; border: none; background: #333; color: white; }
+        .btn-adv-search { background: #333; color: #aaa; border: none; width: 35px; height: 35px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+        .btn-adv-search.active { background: #2ed573; color: white; }
+
+        .tabs-row { display: flex; justify-content: center; gap: 20px; margin-top: 10px; max-width: 600px; margin-left: auto; margin-right: auto; }
+        .tab-btn { background: none; border: none; color: #888; font-weight: bold; cursor: pointer; padding-bottom: 5px; font-size: 14px; transition: 0.3s; }
+        .tab-btn.active { color: white; border-bottom: 3px solid #2ed573; }
+
+        /* --- Advanced Search Panel --- */
+        .adv-search-panel { 
+            display: none; background: #252525; padding: 15px; max-width: 600px; margin: 0 auto; 
+            border-bottom: 1px solid #333; animation: slideDown 0.3s ease-out;
+        }
+        @keyframes slideDown { from { transform: translateY(-10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .adv-search-panel label { display: block; margin-bottom: 5px; color: #aaa; font-size: 12px; }
+        .adv-search-panel input { width: 100%; padding: 8px; margin-bottom: 10px; background: #333; border: 1px solid #444; color: white; border-radius: 5px; box-sizing: border-box; }
+
+        /* --- Feed Container --- */
+        .feed-container { max-width: 600px; margin: 20px auto; padding: 0 10px; }
+        .manga-card { background: #1e1e1e; border-radius: 12px; margin-bottom: 30px; overflow: hidden; border: 1px solid #333; position: relative; }
+
+        /* --- Platform Header Styles --- */
+        .card-header { padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
+        
+        .header-x { background: #000; }
+        .header-x .artist-name { color: white; }
+        .header-x .platform-icon { color: white; font-size: 14px; margin-right: 5px; }
+
+        .header-ig { background: #fff; color: black; border-bottom: 1px solid #eee; }
+        .header-ig .artist-name { color: black; font-weight: 600; }
+        .header-ig .artist-handle { color: #666; font-size: 11px; }
+        .header-ig .platform-icon { 
+            background: -webkit-linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            font-weight: bold; margin-right: 5px;
+        }
+        .header-ig .btn-follow-proxy { border-color: #dbdbdb; color: #0095f6; }
+
+        .artist-group { display: flex; align-items: center; gap: 10px; }
+        .artist-avatar-placeholder { width: 35px; height: 35px; background: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        .header-ig .artist-avatar-placeholder { background: linear-gradient(45deg, #f09433, #bc1888); color: white; padding: 2px; }
+        .header-ig .avatar-inner { background: white; width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: black; }
+
+        .btn-follow-proxy {
+            background: transparent; color: white; border: 1px solid #555; padding: 5px 15px;
+            border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        .btn-follow-proxy:hover { background: rgba(255,255,255,0.1); }
+
+        /* --- Support Banner --- */
+        .support-banner {
+            display: none; 
+            background: #252525; padding: 8px 15px; justify-content: space-between; align-items: center;
+            font-size: 12px; color: #aaa; border-bottom: 1px solid #333;
+        }
+        .support-btn {
+            background: none; border: 1px solid #555; color: white; padding: 3px 10px; border-radius: 15px; 
+            cursor: pointer; font-size: 11px; text-decoration: none; display: flex; align-items: center; gap: 5px;
+        }
+        .support-btn:hover { background: rgba(255,255,255,0.1); }
+
+        /* --- Content Area --- */
+        .content-area { position: relative; }
+        
+        .slider-wrapper { 
+            position: relative; background: #000; min-height: 300px; 
+            display: none; 
+            align-items: center; justify-content: center; 
+        }
+        .carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-behavior: smooth; width: 100%; z-index: 1; }
+        .carousel::-webkit-scrollbar { display: none; }
+        .slide-item { flex: 0 0 100%; scroll-snap-align: center; position: relative; min-height: 300px; display: flex; justify-content: center; align-items: center; }
+        .slide-item img { max-width: 100%; height: auto; display: block; opacity: 0; transition: opacity 0.3s ease; z-index: 2; }
+        .img-loading { position: absolute; color: #666; font-size: 14px; z-index: 0; }
+        
+        .nav-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: white; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; z-index: 100; font-size: 20px; display: none; align-items: center; justify-content: center; }
+        @media (hover: hover) { .nav-btn { display: flex; } }
+        .nav-btn:hover { background: rgba(255,255,255,0.2); }
+        .nav-prev { left: 10px; } .nav-next { right: 10px; }
+
+        .embed-wrapper { 
+            display: block; 
+            background: white; padding: 10px; min-height: 150px; position: relative; 
+        }
+        .embed-loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #333; font-size: 14px; z-index: 0;}
+        .embed-wrapper blockquote { display: none !important; }
+        .embed-wrapper iframe.instagram-media { min-width: unset !important; width: 100% !important; margin: 0 auto !important; position: relative; z-index: 1; }
+        
+        /* --- Action Bar --- */
+        .action-bar { padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; background: #252525; border-top: 1px solid #333; }
+        .action-left { display: flex; gap: 20px; }
+        .icon-btn { background: none; border: none; color: #e0e0e0; font-size: 20px; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: 0.2s; }
+        .icon-btn:hover { color: #2ed573; }
+        .icon-btn.active { color: #2ed573; }
+        .icon-btn span { font-size: 12px; font-weight: normal; }
+
+        /* Comments */
+        .comment-section { display: none; background: #181818; padding: 15px; border-top: 1px solid #333; }
+        .comment-list { max-height: 200px; overflow-y: auto; margin-bottom: 10px; font-size: 13px; }
+        .comment-item { margin-bottom: 8px; border-bottom: 1px solid #222; padding-bottom: 5px; }
+        .comment-user { font-weight: bold; color: #888; margin-right: 5px; }
+        .comment-input-box { display: flex; gap: 10px; }
+        .input-comment { flex: 1; background: #333; border: none; color: white; padding: 8px; border-radius: 5px; }
+        .btn-send { background: #2ed573; color: white; border: none; padding: 0 15px; border-radius: 5px; cursor: pointer; }
+
+        /* Info & Toggle */
+        .info-section { padding: 15px; }
+        .tags span { color: #4facfe; margin-right: 5px; cursor: pointer; font-size: 14px; }
+        .view-toggle-btn { background: #2ed573; color: white; border: none; width: 100%; padding: 10px; border-radius: 6px; cursor: pointer; margin-top: 15px; font-weight: bold; }
+        
+        /* Modals */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; justify-content: center; align-items: center; }
+        .modal { background: white; color: black; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; position: relative; }
+        .modal h2 { margin-top: 0; text-align: center; }
+        .modal .close-x { position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer; color: #aaa; }
+        
+        /* Auth Form */
+        .auth-tabs { display: flex; border-bottom: 1px solid #eee; margin-bottom: 20px; }
+        .auth-tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; font-weight: bold; color: #888; }
+        .auth-tab.active { color: #3742fa; border-bottom: 2px solid #3742fa; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        .btn-submit { width: 100%; padding: 12px; background: #3742fa; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; margin-top: 10px; }
+        .btn-submit:hover { background: #2f39d4; }
+        .auth-link { text-align: center; margin-top: 15px; font-size: 13px; color: #666; cursor: pointer; }
+        .auth-link:hover { text-decoration: underline; }
+
+        /* Profile Modal */
+        .profile-header { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+        .profile-avatar { width: 60px; height: 60px; background: #ddd; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; }
+        .profile-info h3 { margin: 0; }
+        .profile-info p { margin: 5px 0 0; color: #666; font-size: 13px; }
+        .profile-menu-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+        .profile-menu-item:hover { color: #3742fa; }
+        .profile-badge { background: #eee; padding: 2px 8px; border-radius: 10px; font-size: 12px; color: #666; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Auth Modal -->
+    <div class="modal-overlay" id="authModal">
+        <div class="modal">
+            <span class="close-x" onclick="closeModal('authModal')">&times;</span>
+            <div class="auth-tabs">
+                <div class="auth-tab active" onclick="switchAuthTab('login')">เข้าสู่ระบบ</div>
+                <div class="auth-tab" onclick="switchAuthTab('register')">สมัครสมาชิก</div>
+            </div>
+            
+            <!-- Login Form -->
+            <div id="loginForm" class="auth-form">
+                <div class="form-group"><input type="email" id="logEmail" placeholder="อีเมล"></div>
+                <div class="form-group"><input type="password" id="logPass" placeholder="รหัสผ่าน"></div>
+                <button class="btn-submit" onclick="handleLogin()">เข้าสู่ระบบ</button>
+                <div class="auth-link" onclick="switchAuthTab('forgot')">ลืมรหัสผ่าน?</div>
+            </div>
+
+            <!-- Register Form -->
+            <div id="registerForm" class="auth-form" style="display:none;">
+                <div class="form-group"><input type="text" id="regName" placeholder="ชื่อผู้ใช้"></div>
+                <div class="form-group"><input type="email" id="regEmail" placeholder="อีเมล"></div>
+                <div class="form-group"><input type="password" id="regPass" placeholder="รหัสผ่าน"></div>
+                <div class="form-group"><input type="password" id="regPassConfirm" placeholder="ยืนยันรหัสผ่าน"></div>
+                <button class="btn-submit" onclick="handleRegister()">สมัครสมาชิก</button>
+            </div>
+
+            <!-- Forgot Password -->
+            <div id="forgotForm" class="auth-form" style="display:none;">
+                <p style="font-size:14px; color:#666;">กรอกอีเมลของคุณเพื่อรับลิงก์รีเซ็ตรหัสผ่าน</p>
+                <div class="form-group"><input type="email" id="forgotEmail" placeholder="อีเมลของคุณ"></div>
+                <button class="btn-submit" onclick="handleForgot()">ส่งลิงก์กู้คืน</button>
+                <div class="auth-link" onclick="switchAuthTab('login')">กลับไปหน้าเข้าสู่ระบบ</div>
+            </div>
+
+            <!-- New Password (Reset) -->
+            <div id="resetForm" class="auth-form" style="display:none;">
+                <p style="font-size:14px; color:#666;">กรอกรหัสยืนยันจากอีเมลและรหัสผ่านใหม่</p>
+                <div class="form-group"><input type="text" id="resetOTP" placeholder="รหัส OTP"></div>
+                <div class="form-group"><input type="password" id="resetPass" placeholder="รหัสผ่านใหม่"></div>
+                <button class="btn-submit" onclick="handleResetPass()">ตั้งรหัสผ่านใหม่</button>
+            </div>
+
+            <!-- Verify Email -->
+            <div id="verifyForm" class="auth-form" style="display:none;">
+                <p style="font-size:14px; color:#666;">เราได้ส่งรหัสยืนยันไปที่อีเมลของคุณแล้ว</p>
+                <div class="form-group"><input type="text" id="verifyCode" placeholder="กรอกรหัส 6 หลัก"></div>
+                <button class="btn-submit" onclick="handleVerify()">ยืนยันอีเมล</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal-overlay" id="profileModal">
+        <div class="modal">
+            <span class="close-x" onclick="closeModal('profileModal')">&times;</span>
+            <div class="profile-header">
+                <div class="profile-avatar">👤</div>
+                <div class="profile-info">
+                    <h3 id="profileName">Guest</h3>
+                    <p id="profileEmail">guest@manga.hub</p>
+                </div>
+            </div>
+            
+            <div class="profile-menu">
+                <div class="profile-menu-item" onclick="filterMyList('bookmarks')">
+                    <span>🔖 รายการที่บันทึก</span>
+                    <span class="profile-badge" id="countBookmarks">0</span>
+                </div>
+                <div class="profile-menu-item" onclick="filterMyList('following')">
+                    <span>⭐ ศิลปินที่ติดตาม</span>
+                    <span class="profile-badge" id="countFollowing">0</span>
+                </div>
+                <div class="profile-menu-item" onclick="logout()" style="color:#ff4757; border:none;">
+                    <span>🚪 ออกจากระบบ</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Bar & Tabs -->
+    <div class="top-bar">
+        <div class="user-bar">
+            <!-- ปุ่ม User ปรับดีไซน์ใหม่ -->
+            <div id="userProfileTrigger" class="user-btn" onclick="openProfile()" style="display:none;">
+                <div class="avatar-circle">U</div>
+                <span id="userDisplayName">User</span>
+            </div>
+            <button class="btn-login" id="btnLoginBtn" onclick="openAuth()">เข้าสู่ระบบ</button>
+        </div>
+
+        <div class="search-row">
+            <input type="text" id="searchInput" class="search-input" placeholder="🔍 ค้นหาเรื่อง, นักวาด..." onkeyup="handleSearch()">
+            <button class="btn-adv-search" onclick="toggleAdvSearch()" title="ค้นหาขั้นสูง">⚙️</button>
+        </div>
+        
+        <div class="adv-search-panel" id="advPanel">
+            <label>กรองตามชื่อนักวาด:</label>
+            <input type="text" id="filterArtist" placeholder="เช่น @_chamuring" onkeyup="handleSearch()">
+            <label>กรองตามแท็ก:</label>
+            <input type="text" id="filterTag" placeholder="เช่น Romance, Drama" onkeyup="handleSearch()">
+        </div>
+
+        <div class="tabs-row">
+            <button class="tab-btn active" onclick="switchTab('all')">ทั้งหมด</button>
+            <button class="tab-btn" onclick="switchTab('following')">ติดตาม</button>
+            <button class="tab-btn" onclick="switchTab('popular')">ยอดนิยม</button>
+        </div>
+    </div>
+
+    <!-- Main Feed -->
+    <div class="feed-container" id="feed">Loading...</div>
+
+    <script>
+        let allPosts = [];
+        let currentTab = 'all';
+        let currentUser = null; 
+        
+        const getStorage = (key) => JSON.parse(localStorage.getItem(key)) || [];
+        const setStorage = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+        let followedArtists = getStorage('followedArtists'); 
+        let bookmarkedPosts = getStorage('bookmarkedPosts'); 
+        let commentsData = getStorage('commentsData'); 
+        if(Array.isArray(commentsData)) commentsData = {}; 
+
+        // --- Init System ---
+        function initSystem() {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+            } else {
+                const guestId = 'guest_' + Math.random().toString(36).substr(2, 8);
+                currentUser = { name: 'ผู้มาเยือน', id: guestId, type: 'guest' };
+                localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            }
+            // โหลดข้อมูลก่อน แล้วค่อยอัปเดต UI เพื่อให้ตัวเลขถูกต้อง
+            loadData();
+        }
+
+        function updateUserUI() {
+            const btnLogin = document.getElementById('btnLoginBtn');
+            const btnProfile = document.getElementById('userProfileTrigger');
+            const pName = document.getElementById('profileName');
+            const pEmail = document.getElementById('profileEmail');
+            const cBook = document.getElementById('countBookmarks');
+            const cFollow = document.getElementById('countFollowing');
+            const uDisplay = document.getElementById('userDisplayName');
+            const uAvatar = btnProfile.querySelector('.avatar-circle');
+
+            // คำนวณยอดที่ "มีอยู่จริง" (กรองโพสต์ที่ถูกลบออกไปแล้ว)
+            // ถ้า allPosts ยังไม่โหลด ให้ใช้ length ดิบๆ ไปก่อน
+            const validBookmarks = allPosts.length > 0 
+                ? bookmarkedPosts.filter(id => allPosts.some(p => p.id === id)).length
+                : bookmarkedPosts.length;
+
+            cBook.innerText = validBookmarks;
+            cFollow.innerText = followedArtists.length;
+
+            if (currentUser.type === 'guest') {
+                uDisplay.innerText = `Guest: ${currentUser.id.split('_')[1]}`;
+                uAvatar.innerText = "G";
+                uAvatar.style.background = "#ccc";
+                
+                pName.innerText = "ผู้มาเยือน";
+                pEmail.innerText = `ID: ${currentUser.id}`;
+                
+                btnProfile.style.display = 'flex';
+                btnLogin.style.display = 'block';
+            } else {
+                uDisplay.innerText = currentUser.name;
+                uAvatar.innerText = currentUser.name.charAt(0).toUpperCase();
+                uAvatar.style.background = "#2ed573";
+
+                pName.innerText = currentUser.name;
+                pEmail.innerText = currentUser.email || 'No Email';
+                
+                btnProfile.style.display = 'flex';
+                btnLogin.style.display = 'none';
+            }
+        }
+
+        async function loadData() {
+            try {
+                const res = await fetch('/api/feed'); 
+                allPosts = await res.json();
+                updateUserUI(); // อัปเดต UI หลังจากได้ข้อมูลโพสต์แล้ว (เพื่อคำนวณยอดจริง)
+                renderFeed();
+            } catch (err) {
+                document.getElementById('feed').innerHTML = "<div style='text-align:center; padding:20px;'>โหลดข้อมูลไม่สำเร็จ</div>";
+            }
+        }
+
+        function renderFeed() {
+            const container = document.getElementById('feed');
+            container.innerHTML = '';
+
+            let filtered = allPosts.filter(p => {
+                const q = document.getElementById('searchInput').value.toLowerCase();
+                const qArtist = document.getElementById('filterArtist').value.toLowerCase();
+                const qTag = document.getElementById('filterTag').value.toLowerCase();
+
+                const matchesText = p.title.toLowerCase().includes(q) || 
+                                    (p.tags && p.tags.some(t => t.toLowerCase().includes(q))) ||
+                                    p.artist.name.toLowerCase().includes(q);
+                
+                const matchesAdvArtist = !qArtist || p.artist.handle.toLowerCase().includes(qArtist);
+                const matchesAdvTag = !qTag || (p.tags && p.tags.some(t => t.toLowerCase().includes(qTag)));
+
+                if (currentTab === 'following') {
+                    if (!followedArtists.includes(p.artist.handle)) return false;
+                }
+                if (currentTab === 'bookmarks') { 
+                    if (!bookmarkedPosts.includes(p.id)) return false;
+                }
+                
+                return matchesText && matchesAdvArtist && matchesAdvTag;
+            });
+
+            // Sorting Logic
+            if (currentTab === 'popular') {
+                filtered.sort((a, b) => {
+                    const scoreA = (a.bookmarksCount || 0) + (a.commentsCount || 0);
+                    const scoreB = (b.bookmarksCount || 0) + (b.commentsCount || 0);
+                    return scoreB - scoreA;
+                });
+            } else {
+                filtered.sort((a, b) => {
+                    const timeA = new Date(a.uploadTime || a.timestamp || 0);
+                    const timeB = new Date(b.uploadTime || b.timestamp || 0);
+                    return timeB - timeA;
+                });
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:20px; color:#666;">ไม่พบข้อมูล</div>';
+                return;
+            }
+
+            filtered.forEach(post => {
+                const isIG = post.platform === 'instagram' || (post.embedCode && post.embedCode.includes('instagram'));
+                const platformClass = isIG ? 'header-ig' : 'header-x';
+                const platformIcon = isIG ? '<span class="platform-icon">📷 IG</span>' : '<span class="platform-icon">𝕏</span>';
+                const platformName = isIG ? 'Instagram' : 'Twitter/X';
+                const originalUrl = post.artist.url;
+                
+                const isBookmarked = bookmarkedPosts.includes(post.id);
+                const isFollowing = followedArtists.includes(post.artist.handle);
+                const postCommentsCount = post.commentsCount || (commentsData[post.id] ? commentsData[post.id].length : 0);
+                const postBookmarksCount = post.bookmarksCount || 0;
+
+                let slidesHtml = '';
+                if (post.images && post.images.length > 0) {
+                    post.images.forEach((imgObj) => {
+                        slidesHtml += `
+                            <div class="slide-item">
+                                <div class="img-loading">⏳ กำลังโหลด...</div>
+                                <img src="${imgObj.primary}" referrerpolicy="no-referrer"
+                                     onerror="this.onerror=null; this.src='${imgObj.backup}';" 
+                                     onload="imageLoaded(this)" loading="lazy">
+                            </div>`;
+                    });
+                } else {
+                    slidesHtml = '<div style="color:#666; padding:20px;">No Images</div>';
+                }
+
+                const html = `
+                    <div class="manga-card" id="card-${post.id}">
+                        <div class="card-header ${platformClass}">
+                            <div class="artist-group">
+                                <div class="artist-avatar-placeholder">
+                                    ${isIG ? '<div class="avatar-inner">👤</div>' : '👤'}
+                                </div>
+                                <div>
+                                    <div style="display:flex; align-items:center;">
+                                        ${platformIcon}
+                                        <span class="artist-name">${post.artist.name}</span>
+                                    </div>
+                                    <a href="${post.artist.url}" target="_blank" class="artist-handle">${post.artist.handle}</a>
+                                </div>
+                            </div>
+                            <button class="btn-follow-proxy" onclick="toggleFollow('${post.artist.handle}')" 
+                                style="${isFollowing ? 'background:#2ed573; border-color:#2ed573;' : ''}">
+                                ${isFollowing ? 'Following' : 'Follow'}
+                            </button>
+                        </div>
+
+                        <div class="support-banner" id="support-banner-${post.id}">
+                            <span>❤️ สนับสนุนนักวาดโดยการกดที่ post ต้นฉบับ</span>
+                            <a href="${originalUrl}" target="_blank" class="support-btn">
+                                ↗️ View on ${platformName}
+                            </a>
+                        </div>
+
+                        <div class="content-area">
+                            <div class="slider-wrapper" id="slider-${post.id}">
+                                <button class="nav-btn nav-prev" onclick="scrollSlider('${post.id}', -1)">❮</button>
+                                <div class="carousel" id="carousel-${post.id}">${slidesHtml}</div>
+                                <button class="nav-btn nav-next" onclick="scrollSlider('${post.id}', 1)">❯</button>
+                            </div>
+                            
+                            <div class="embed-wrapper" id="embed-${post.id}">
+                                <div class="embed-loading">⏳ กำลังโหลดต้นฉบับ...</div>
+                                <div class="embed-content">${post.embedCode}</div>
+                            </div>
+                        </div>
+
+                        <div class="action-bar">
+                            <div class="action-left">
+                                <button class="icon-btn ${isBookmarked ? 'active' : ''}" onclick="toggleBookmark(this, ${post.id})">
+                                    ${isBookmarked ? '🔖' : '🏷️'} <span class="count-val">${postBookmarksCount}</span>
+                                </button>
+                                <button class="icon-btn" onclick="loadAndShowComments(${post.id})">
+                                    💬 <span id="comment-count-${post.id}">${postCommentsCount}</span>
+                                </button>
+                            </div>
+                            <button class="icon-btn" onclick="shareSite(${post.id})">
+                                🔗 แชร์เว็บ
+                            </button>
+                        </div>
+
+                        <div class="comment-section" id="comments-${post.id}">
+                            <div class="comment-list" id="comment-list-${post.id}"></div>
+                            <div class="comment-input-box">
+                                <input type="text" class="input-comment" id="input-comment-${post.id}" placeholder="แสดงความคิดเห็น...">
+                                <button class="btn-send" onclick="submitComment(${post.id})">ส่ง</button>
+                            </div>
+                        </div>
+
+                        <div class="info-section">
+                            <strong>${post.title}</strong><br>
+                            <div class="tags">${post.tags ? post.tags.map(t => `<span onclick="filterTag('${t}')">#${t}</span>`).join(' ') : ''}</div>
+                            <button class="view-toggle-btn" onclick="toggleView('${post.id}', this)">🇹🇭 กดเพื่อดูภาพแปล</button>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+
+            if (window.twttr) {
+                window.twttr.widgets.load();
+                window.twttr.events.bind('rendered', e => {
+                    const w = e.target.closest('.embed-wrapper');
+                    if(w) w.querySelector('.embed-loading').style.display='none';
+                });
+            }
+            if (window.instgrm) {
+                window.instgrm.Embeds.process();
+            }
+            document.querySelectorAll('.embed-wrapper').forEach(wrapper => {
+                observeEmbedLoad(wrapper);
+            });
+        }
+
+        // --- Auth Functions ---
+        function openAuth() { document.getElementById('authModal').style.display = 'flex'; switchAuthTab('login'); }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        
+        function switchAuthTab(tab) {
+            document.querySelectorAll('.auth-form').forEach(f => f.style.display = 'none');
+            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+            
+            if(tab === 'login') {
+                document.getElementById('loginForm').style.display = 'block';
+                document.querySelectorAll('.auth-tab')[0].classList.add('active');
+            } else if (tab === 'register') {
+                document.getElementById('registerForm').style.display = 'block';
+                document.querySelectorAll('.auth-tab')[1].classList.add('active');
+            } else if (tab === 'forgot') {
+                document.getElementById('forgotForm').style.display = 'block';
+            } else if (tab === 'verify') {
+                document.getElementById('verifyForm').style.display = 'block';
+            } else if (tab === 'reset') { // New reset tab
+                document.getElementById('resetForm').style.display = 'block';
+            }
+        }
+
+        async function handleRegister() {
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const pass = document.getElementById('regPass').value;
+            const passConf = document.getElementById('regPassConfirm').value;
+
+            if(!name || !email || !pass) return alert('กรุณากรอกข้อมูลให้ครบ');
+            if(pass !== passConf) return alert('รหัสผ่านไม่ตรงกัน');
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ name, email, password: pass })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    alert(data.message);
+                    localStorage.setItem('tempEmail', email); // Save email for verify step
+                    switchAuthTab('verify');
+                } else {
+                    alert(data.message);
+                }
+            } catch(e) { alert('เกิดข้อผิดพลาด'); }
+        }
+
+        async function handleVerify() {
+            const code = document.getElementById('verifyCode').value;
+            const email = localStorage.getItem('tempEmail');
+            
+            if(!code || !email) return alert('ข้อมูลไม่ครบถ้วน');
+
+            try {
+                const res = await fetch('/api/auth/verify', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email, otp: code })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    alert('ยืนยันสำเร็จ! กรุณาเข้าสู่ระบบ');
+                    localStorage.removeItem('tempEmail');
+                    switchAuthTab('login');
+                } else {
+                    alert(data.message);
+                }
+            } catch(e) { alert('เกิดข้อผิดพลาด'); }
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('logEmail').value;
+            const pass = document.getElementById('logPass').value;
+            
+            if(!email || !pass) return alert('กรุณากรอกข้อมูล');
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email, password: pass })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    currentUser = data.user;
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                    updateUserUI();
+                    closeModal('authModal');
+                    alert('ยินดีต้อนรับ ' + currentUser.name);
+                } else {
+                    alert(data.message);
+                }
+            } catch(e) { alert('เกิดข้อผิดพลาด'); }
+        }
+
+        async function handleForgot() {
+            const email = document.getElementById('forgotEmail').value;
+            if(!email) return alert('กรุณากรอกอีเมล');
+
+            try {
+                const res = await fetch('/api/auth/forgot-password', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    alert('ส่งรหัสรีเซ็ตไปที่ ' + email + ' แล้ว');
+                    localStorage.setItem('resetEmail', email);
+                    switchAuthTab('reset');
+                } else {
+                    alert(data.message);
+                }
+            } catch(e) { alert('เกิดข้อผิดพลาด'); }
+        }
+
+        async function handleResetPass() {
+            const email = localStorage.getItem('resetEmail');
+            const otp = document.getElementById('resetOTP').value;
+            const newPass = document.getElementById('resetPass').value;
+
+            if(!email || !otp || !newPass) return alert('กรุณากรอกข้อมูล');
+
+            try {
+                const res = await fetch('/api/auth/reset-password', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email, otp, newPassword: newPass })
+                });
+                const data = await res.json();
+                if(data.success) {
+                    alert('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบ');
+                    localStorage.removeItem('resetEmail');
+                    switchAuthTab('login');
+                } else {
+                    alert(data.message);
+                }
+            } catch(e) { alert('เกิดข้อผิดพลาด'); }
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            location.reload();
+        }
+
+        function openProfile() {
+            updateUserUI();
+            document.getElementById('profileModal').style.display = 'flex';
+        }
+
+        function filterMyList(type) {
+            closeModal('profileModal');
+            currentTab = type;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            renderFeed();
+        }
+
+        // --- Interaction Logic ---
+
+        async function submitComment(id) {
+            const input = document.getElementById(`input-comment-${id}`);
+            const text = input.value.trim();
+            if (!text) return;
+
+            const userName = currentUser ? currentUser.name : 'Guest';
+            
+            // 1. Optimistic UI Update
+            const list = document.getElementById(`comment-list-${id}`);
+            if(list.innerText.includes('ไม่มีความคิดเห็น')) list.innerHTML = '';
+            
+            const tempDiv = document.createElement('div');
+            tempDiv.className = 'comment-item';
+            tempDiv.innerHTML = `<span class="comment-user">${userName}:</span> ${text} <span style="font-size:10px; color:#888;">(กำลังส่ง...)</span>`;
+            list.prepend(tempDiv); 
+            
+            const countSpan = document.getElementById(`comment-count-${id}`);
+            countSpan.innerText = parseInt(countSpan.innerText) + 1;
+            
+            input.value = ''; 
+
+            try {
+                const res = await fetch('/api/comment', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ postId: id, user: userName, text: text })
+                });
+                if(res.ok) {
+                    tempDiv.querySelector('span:last-child').innerText = 'เมื่อสักครู่';
+                }
+            } catch(e) {
+                if (!commentsData[id]) commentsData[id] = [];
+                commentsData[id].push({ user: userName, text: text, time: new Date().toISOString() });
+                setStorage('commentsData', commentsData);
+                tempDiv.querySelector('span:last-child').innerText = '';
+            }
+        }
+
+        async function toggleBookmark(btn, id) {
+            const isBookmarked = bookmarkedPosts.includes(id);
+            const countSpan = btn.querySelector('.count-val');
+            let currentCount = parseInt(countSpan.innerText) || 0;
+
+            if (isBookmarked) {
+                bookmarkedPosts = bookmarkedPosts.filter(pid => pid !== id);
+                btn.classList.remove('active');
+                btn.innerHTML = `🏷️ <span class="count-val">${currentCount > 0 ? currentCount - 1 : 0}</span>`;
+            } else {
+                bookmarkedPosts.push(id);
+                btn.classList.add('active');
+                btn.innerHTML = `🔖 <span class="count-val">${currentCount + 1}</span>`;
+            }
+            setStorage('bookmarkedPosts', bookmarkedPosts);
+            updateUserUI(); 
+
+            try {
+                await fetch('/api/bookmark', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ postId: id, add: !isBookmarked })
+                });
+            } catch(e) {}
+        }
+
+        async function loadAndShowComments(postId) {
+            const section = document.getElementById(`comments-${postId}`);
+            const list = document.getElementById(`comment-list-${postId}`);
+            
+            if (section.style.display === 'block') {
+                section.style.display = 'none';
+                return;
+            }
+            section.style.display = 'block';
+            list.innerHTML = '<div style="padding:10px; color:#888;">กำลังโหลด...</div>';
+
+            try {
+                const res = await fetch(`/api/comments/${postId}`);
+                const comments = await res.json();
+                
+                list.innerHTML = '';
+                if(comments.length === 0) list.innerHTML = '<div style="color:#666; padding:10px;">ยังไม่มีความคิดเห็น</div>';
+                
+                comments.reverse().forEach(c => {
+                    list.innerHTML += `
+                        <div class="comment-item">
+                            <span class="comment-user">${c.user}:</span> ${c.text}
+                            <div style="font-size:10px; color:#666;">${new Date(c.date).toLocaleString()}</div>
+                        </div>
+                    `;
+                });
+            } catch(e) { 
+                const localComments = commentsData[postId] || [];
+                list.innerHTML = '';
+                if(localComments.length === 0) list.innerHTML = '<div style="color:#666; padding:10px;">ยังไม่มีความคิดเห็น</div>';
+                localComments.reverse().forEach(c => {
+                     list.innerHTML += `<div class="comment-item"><span class="comment-user">${c.user}:</span> ${c.text}</div>`;
+                });
+            }
+        }
+
+        function toggleFollow(handle) {
+            if (followedArtists.includes(handle)) {
+                followedArtists = followedArtists.filter(h => h !== handle);
+            } else {
+                followedArtists.push(handle);
+            }
+            setStorage('followedArtists', followedArtists);
+            updateUserUI();
+            renderFeed();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            if(tab !== 'bookmarks') event.target.classList.add('active'); 
+            renderFeed();
+        }
+        function handleSearch() { renderFeed(); }
+        function filterTag(t) { document.getElementById('searchInput').value = t; renderFeed(); }
+        function imageLoaded(img) { img.style.opacity = '1'; const l = img.parentElement.querySelector('.img-loading'); if(l) l.style.display = 'none'; }
+        function scrollSlider(id, dir) { const c = document.getElementById(`carousel-${id}`); if(c) c.scrollBy({ left: c.clientWidth * dir, behavior: 'smooth' }); }
+        
+        function observeEmbedLoad(wrapper) {
+            const observer = new MutationObserver((mutations) => {
+                if (wrapper.querySelector('iframe')) {
+                    const loader = wrapper.querySelector('.embed-loading');
+                    if(loader) loader.style.display = 'none';
+                    observer.disconnect();
+                }
+            });
+            observer.observe(wrapper, { childList: true, subtree: true });
+        }
+
+        function toggleView(id, btn) {
+            const slider = document.getElementById(`slider-${id}`);
+            const embed = document.getElementById(`embed-${id}`);
+            const banner = document.getElementById(`support-banner-${id}`);
+
+            if (slider.style.display === 'none' || slider.style.display === '') {
+                slider.style.display = 'flex'; embed.style.display = 'none';
+                banner.style.display = 'flex'; btn.innerText = '🔄 สลับไปดูต้นฉบับ';
+                btn.style.background = '#333';
+            } else {
+                slider.style.display = 'none'; embed.style.display = 'block';
+                banner.style.display = 'none'; btn.innerText = '🇹🇭 กดเพื่อดูภาพแปล';
+                btn.style.background = '#2ed573';
+                if (window.instgrm) window.instgrm.Embeds.process();
+            }
+        }
+        
+        function toggleAdvSearch() {
+            const panel = document.getElementById('advPanel');
+            panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function shareSite(id) {
+            if (navigator.share) { navigator.share({ title: 'อ่านมังงะ', url: window.location.href }); } 
+            else { alert('URL Copied'); }
+        }
+
+        initSystem();
+    </script>
+</body>
+</html>

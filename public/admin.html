@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manga Admin Pro</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; max-width: 900px; margin: auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { margin-top: 0; color: #333; }
+        input, textarea, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        label { font-weight: bold; margin-top: 15px; display: block; color: #555; }
+        
+        button { cursor: pointer; border: none; padding: 10px 15px; border-radius: 6px; font-weight: bold; transition: 0.2s; }
+        button:disabled { background: #ccc !important; cursor: not-allowed; }
+        
+        .btn-primary { background: #3742fa; color: white; width: 100%; margin-top: 20px; font-size: 16px; }
+        .btn-add { background: #2ed573; color: white; width: 100%; margin-top: 10px; }
+        .btn-remove { background: #ff4757; color: white; padding: 8px 12px; margin-left: 5px; align-self: flex-start; margin-top: 5px;}
+        .btn-cancel { background: #747d8c; color: white; width: 100%; margin-top: 10px; }
+        .btn-edit { background: #ffa502; color: white; padding: 5px 10px; font-size: 12px; margin-right: 5px; }
+        .btn-del { background: #ff4757; color: white; padding: 5px 10px; font-size: 12px; }
+
+        .link-row { 
+            display: flex; gap: 10px; align-items: flex-start; 
+            background: #f8f9fa; padding: 15px; border-radius: 8px; 
+            margin-bottom: 10px; border: 1px solid #eee; 
+        }
+        .link-inputs { flex: 1; }
+        .link-inputs input { margin-bottom: 8px; font-family: monospace; font-size: 13px; }
+        .link-inputs label { margin-top: 0; font-size: 12px; color: #888; font-weight: normal; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { background: #f1f1f1; }
+        
+        .hidden { display: none; }
+        .otp-timer { color: #d9534f; font-weight: bold; margin-left: 10px; }
+        
+        .row-2-col { display: flex; gap: 15px; }
+        .col { flex: 1; }
+    </style>
+</head>
+<body>
+
+    <div id="loginSection" class="card">
+        <h2>🔐 ยืนยันตัวตน Admin</h2>
+        <div id="step1">
+            <label>Email:</label>
+            <input type="text" id="emailInput" value="your-email@gmail.com">
+            <button id="otpBtn" onclick="requestOTP()" class="btn-primary">ส่งรหัส OTP</button>
+        </div>
+        <div id="step2" class="hidden">
+            <label>กรอก OTP <span id="timer" class="otp-timer"></span></label>
+            <input type="text" id="otpInput" placeholder="XXXXXX" style="text-align: center; font-size: 24px; letter-spacing: 5px;">
+            <button onclick="verifyOTP()" class="btn-primary" style="background:#2ed573;">ยืนยัน</button>
+        </div>
+    </div>
+
+    <div id="mainSection" class="hidden">
+        
+        <div class="card">
+            <h2 id="formTitle">📝 เพิ่มโพสต์ใหม่</h2>
+            <input type="hidden" id="editId">
+
+            <label>ชื่อเรื่อง / ตอน:</label>
+            <input type="text" id="title" placeholder="เช่น Chapter 1: จุดเริ่มต้น">
+
+            <div class="row-2-col">
+                <div class="col">
+                    <label>แหล่งที่มา (Platform):</label>
+                    <select id="platform">
+                        <option value="twitter">Twitter / X</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="other">อื่นๆ</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <label>ผู้อัพโหลด (Admin Name):</label>
+                    <input type="text" id="uploader" placeholder="ชื่อคุณ (Optional)">
+                </div>
+            </div>
+
+            <label>Tags (คั่นด้วยลูกน้ำ):</label>
+            <input type="text" id="tags" placeholder="Romance, Drama">
+
+            <label>Embed Code (จากต้นฉบับ):</label>
+            <textarea id="embedCode" rows="3" placeholder="<blockquote...> หรือ Code ฝังโพสต์"></textarea>
+
+            <label style="border-top: 1px solid #eee; padding-top: 15px; margin-top: 20px;">
+                จัดการรูปภาพ (Direct Links)
+            </label>
+            <div id="linksContainer"></div>
+            
+            <button onclick="addLinkRow()" class="btn-add">+ เพิ่มช่องใส่รูป (แถวใหม่)</button>
+
+            <button onclick="savePost()" id="saveBtn" class="btn-primary">💾 บันทึกข้อมูล</button>
+            <button onclick="resetForm()" id="cancelBtn" class="btn-cancel hidden">ยกเลิกการแก้ไข</button>
+        </div>
+
+        <div class="card">
+            <h2>📚 รายการทั้งหมด</h2>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th width="40%">ชื่อเรื่อง</th>
+                            <th>Platform</th>
+                            <th>ผู้อัพ</th>
+                            <th width="120px">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="postList"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- OTP Logic ---
+        async function requestOTP() {
+            const btn = document.getElementById('otpBtn');
+            const email = document.getElementById('emailInput').value.trim();
+            
+            if(!email) return alert('กรุณากรอกอีเมล');
+
+            btn.disabled = true; btn.innerText = "กำลังส่ง...";
+            
+            try {
+                const res = await fetch('/api/request-otp', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email })
+                });
+                const data = await res.json();
+                
+                if(data.success) {
+                    document.getElementById('step1').classList.add('hidden');
+                    document.getElementById('step2').classList.remove('hidden');
+                    startTimer(300); // 5 นาที
+                } else {
+                    alert(data.message || 'เกิดข้อผิดพลาด'); 
+                    btn.disabled = false; btn.innerText = "ส่งรหัส OTP";
+                }
+            } catch(e) {
+                alert('เชื่อมต่อ Server ไม่ได้');
+                btn.disabled = false; btn.innerText = "ส่งรหัส OTP";
+            }
+        }
+
+        function startTimer(duration) {
+            let timer = duration;
+            const tElem = document.getElementById('timer');
+            const interval = setInterval(() => {
+                let m = parseInt(timer / 60, 10);
+                let s = parseInt(timer % 60, 10);
+                if(tElem) tElem.innerText = `(${m}:${s < 10 ? '0'+s : s})`;
+                
+                if (--timer < 0) {
+                    clearInterval(interval);
+                    alert("OTP หมดอายุ กรุณารีเฟรช");
+                    window.location.reload();
+                }
+            }, 1000);
+        }
+
+        async function verifyOTP() {
+            const otp = document.getElementById('otpInput').value.trim();
+            if(!otp) return alert('กรุณากรอก OTP');
+
+            try {
+                const res = await fetch('/api/verify-otp', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ otp })
+                });
+                
+                if((await res.json()).success) {
+                    document.getElementById('loginSection').classList.add('hidden');
+                    document.getElementById('mainSection').classList.remove('hidden');
+                    loadPosts();
+                    addLinkRow(); // เตรียมแถวว่าง 1 แถวเสมอ
+                } else { 
+                    alert('OTP ไม่ถูกต้อง หรือหมดอายุ'); 
+                }
+            } catch(e) { alert('ตรวจสอบไม่สำเร็จ'); }
+        }
+
+        // --- Dynamic Link Rows ---
+        function addLinkRow(primary = '', backup = '') {
+            const container = document.getElementById('linksContainer');
+            const div = document.createElement('div');
+            div.className = 'link-row';
+            div.innerHTML = `
+                <div class="link-inputs">
+                    <label>🔗 ลิงก์หลัก (Primary):</label>
+                    <input type="text" class="primary-link" placeholder="https://catbox.moe/..." value="${primary}">
+                    <label>🛡️ ลิงก์สำรอง (Backup):</label>
+                    <input type="text" class="backup-link" placeholder="https://..." value="${backup}" style="border-color:#eee;">
+                </div>
+                <button onclick="removeRow(this)" class="btn-remove">ลบ</button>
+            `;
+            container.appendChild(div);
+        }
+
+        function removeRow(btn) {
+            const container = document.getElementById('linksContainer');
+            // เหลือไว้อย่างน้อย 1 อันเสมอ เพื่อความสะดวก แต่ถ้าอยากลบหมดก็ได้
+            if(container.children.length > 0) {
+                btn.parentElement.remove();
+            }
+        }
+
+        // --- Post Management ---
+        let allPosts = [];
+
+        async function loadPosts() {
+            try {
+                const res = await fetch('/api/feed'); 
+                allPosts = await res.json();
+                const tbody = document.getElementById('postList');
+                tbody.innerHTML = '';
+                
+                if(allPosts.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#888;">ยังไม่มีข้อมูล</td></tr>';
+                    return;
+                }
+
+                allPosts.forEach(post => {
+                    const dateStr = post.uploadTime ? new Date(post.uploadTime).toLocaleString('th-TH') : '-';
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>
+                                <strong>${post.title}</strong><br>
+                                <small style="color:#888;">${dateStr}</small>
+                            </td>
+                            <td><span style="background:#eee; padding:2px 6px; border-radius:4px; font-size:12px;">${(post.platform || 'twitter').toUpperCase()}</span></td>
+                            <td>${post.uploader || 'Admin'}</td>
+                            <td>
+                                <button class="btn-edit" onclick="editPost(${post.id})">แก้ไข</button>
+                                <button class="btn-del" onclick="deletePost(${post.id})">ลบ</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error('Load Error:', e); }
+        }
+
+        function editPost(id) {
+            // ใช้ == เพื่อเปรียบเทียบ string(จาก html) กับ number(จาก data)
+            const post = allPosts.find(p => p.id == id);
+            if (!post) return alert("ไม่พบข้อมูลโพสต์นี้");
+
+            document.getElementById('editId').value = post.id;
+            document.getElementById('title').value = post.title;
+            
+            // จัดการ Tags: ถ้ามาจาก server อาจเป็น array ต้อง join เป็น string กลับไปใส่ input
+            let tagsVal = '';
+            if(Array.isArray(post.tags)) tagsVal = post.tags.join(', ');
+            else if(post.tags) tagsVal = post.tags;
+            document.getElementById('tags').value = tagsVal;
+            
+            document.getElementById('embedCode').value = post.embedCode || '';
+            document.getElementById('platform').value = post.platform || 'twitter';
+            document.getElementById('uploader').value = post.uploader || '';
+
+            // จัดการรูปภาพ
+            const container = document.getElementById('linksContainer');
+            container.innerHTML = ''; 
+            if(post.images && post.images.length > 0) {
+                post.images.forEach(img => addLinkRow(img.primary, img.backup));
+            } else { 
+                addLinkRow(); 
+            }
+
+            document.getElementById('formTitle').innerText = "✏️ แก้ไขโพสต์: " + post.title;
+            document.getElementById('saveBtn').innerText = "บันทึกการแก้ไข";
+            document.getElementById('saveBtn').style.background = "#ffa502";
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            document.getElementById('editId').value = '';
+            document.getElementById('title').value = '';
+            document.getElementById('tags').value = '';
+            document.getElementById('embedCode').value = '';
+            document.getElementById('platform').value = 'twitter';
+            document.getElementById('uploader').value = '';
+            document.getElementById('linksContainer').innerHTML = '';
+            addLinkRow();
+
+            document.getElementById('formTitle').innerText = "📝 เพิ่มโพสต์ใหม่";
+            document.getElementById('saveBtn').innerText = "💾 บันทึกข้อมูล";
+            document.getElementById('saveBtn').style.background = "#3742fa";
+            document.getElementById('cancelBtn').classList.add('hidden');
+        }
+
+        async function savePost() {
+            const title = document.getElementById('title').value.trim();
+            if(!title) return alert('กรุณาใส่ชื่อเรื่อง');
+
+            const rows = document.querySelectorAll('.link-row');
+            const images = [];
+            rows.forEach(r => {
+                const p = r.querySelector('.primary-link').value.trim();
+                const b = r.querySelector('.backup-link').value.trim();
+                if(p) images.push({ primary: p, backup: b || p });
+            });
+
+            const payload = {
+                id: document.getElementById('editId').value, // ส่งไป Server จะจัดการ parseInt เอง
+                title: title,
+                tags: document.getElementById('tags').value,
+                embedCode: document.getElementById('embedCode').value,
+                platform: document.getElementById('platform').value,
+                uploader: document.getElementById('uploader').value,
+                images: images
+            };
+
+            const btn = document.getElementById('saveBtn');
+            const originalText = btn.innerText;
+            btn.disabled = true; btn.innerText = "กำลังบันทึก...";
+
+            try {
+                const res = await fetch('/api/save-post', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    alert('บันทึกเรียบร้อย!');
+                    resetForm();
+                    loadPosts();
+                } else { 
+                    alert('เกิดข้อผิดพลาด: ' + (data.message || 'Unknown')); 
+                }
+            } catch(e) {
+                alert('บันทึกไม่สำเร็จ');
+            } finally {
+                btn.disabled = false; btn.innerText = originalText;
+            }
+        }
+
+        async function deletePost(id) {
+            if(!confirm('ยืนยันลบโพสต์นี้? การกระทำนี้ไม่สามารถกู้คืนได้')) return;
+            
+            try {
+                const res = await fetch('/api/delete-post', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ id })
+                });
+                
+                if((await res.json()).success) {
+                    loadPosts();
+                } else {
+                    alert('ลบไม่สำเร็จ');
+                }
+            } catch(e) { alert('Error deleting post'); }
+        }
+    </script>
+</body>
+</html>
